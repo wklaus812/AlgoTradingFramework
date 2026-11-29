@@ -8,6 +8,7 @@ target/
 *.iml
 ProjectBoard.txt
 identifier.sqlite
+*.log
 
 ### Mac OS ###
 .DS_Store

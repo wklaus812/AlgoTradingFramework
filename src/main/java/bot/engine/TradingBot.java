@@ -14,7 +14,7 @@ public class TradingBot {
     private final Broker broker;
     private final StrategyFactory strategyFactory;
     private final Set<String> instruments;
-    private final int historicalBarCount = 300;
+    private static final int historicalBarCount = 300;
 
     public TradingBot(Broker broker, StrategyFactory strategyFactory, Set<String> instruments) {
         this.broker = broker;

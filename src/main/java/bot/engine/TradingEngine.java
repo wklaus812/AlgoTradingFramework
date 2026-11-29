@@ -14,10 +14,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 public class TradingEngine {
-    private Broker broker;
-    private Strategy strategy;
-    private String instrumentName;
-    private BarSeries series;
+    private final Broker broker;
+    private final Strategy strategy;
+    private final String instrumentName;
+    private final BarSeries series;
 
     public TradingEngine(Broker broker, Strategy strategy, String instrumentName, BarSeries series) {
         this.broker = broker;
@@ -36,14 +36,10 @@ public class TradingEngine {
         // Check entry and exit conditions
         int endIndex = series.getEndIndex();
         if (strategy.shouldEnter(endIndex) && Database.getOpenTradeId(broker.getBrokerName(), instrumentName) == null) {
-            enterTrade();
+            enterTrade(accountBalance);
         } else if (strategy.shouldExit(endIndex) && Database.getOpenTradeId(broker.getBrokerName(), instrumentName) != null) {
             closePosition();
         }
-//        else {
-//            // No trade
-//            // SL4J log here: No trade for <instrument>
-//        }
     }
 
     // Gets the most recent bar from the broker and adds it to the series
@@ -59,7 +55,7 @@ public class TradingEngine {
         }
     }
 
-    private void enterTrade() {
+    private void enterTrade(BigDecimal accountBalance) {
         // Place market order with Broker
         // Determine ATR, stop loss, and take profit
         double stopLossAtrMultiplier = 1.5;
@@ -72,7 +68,7 @@ public class TradingEngine {
 
         // Position size = (Account size * risk %) / (stop distance in pips * pipValue per unit)
         long tradeSize = PositionSizer.calculateUnits(
-                broker.getAccountBalance(),                 // Account Balance
+                accountBalance,                             // Account Balance
                 new BigDecimal("0.01"),                 // Risk percentage
                 new BigDecimal(stopLossDistance),           // Stop Loss Distance
                 instrumentName,                             // Currency Pair as String (e.g. EUR_USD)
@@ -87,7 +83,7 @@ public class TradingEngine {
         orderDetails.setTakeProfitPrice(getRoundedValue(instrumentName, new BigDecimal(takeProfit)));
 
         // Place trade and log if successful
-        FilledTradeDetails fillDetails = broker.placeMarketOrder(instrumentName, Math.round(tradeSize), orderDetails);
+        FilledTradeDetails fillDetails = broker.placeMarketOrder(instrumentName, Math.toIntExact(tradeSize), orderDetails);
         if (fillDetails != null) {
             try {
                 Database.insertOpenTrade(broker.getBrokerName(), fillDetails.getTradeId(), instrumentName, fillDetails.getFillPrice().doubleValue(),

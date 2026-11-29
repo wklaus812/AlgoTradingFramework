@@ -10,7 +10,6 @@ public class Config {
     public static final String URL = "https://api-fxpractice.oanda.com";
     public static final String TOKEN = getEnv("OANDA_API_TOKEN");
     public static final String ACCOUNT_ID = getEnv("OANDA_ACCOUNT_ID");
-    //public static final double MIN_BALANCE_TO_TRADE = 10.0;
 
     private static String getEnv(String name) {
         String value = dotenv.get(name);
@@ -60,7 +59,7 @@ public class Config {
 
         forexInstrumentNames.add("CHF_JPY");
 
-        // forexInstrumentNames.add("EUR_CHF"); // This pair is optional, some people recommend against trading it
+        forexInstrumentNames.add("EUR_CHF"); // This pair is optional, some people recommend against trading it
 
         return forexInstrumentNames;
     }
