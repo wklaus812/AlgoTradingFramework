@@ -24,3 +24,14 @@ jobs:
         cache: maven
     - name: Run tests
       run: ./mvnw -B test
+
+  docker-build:
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build Docker image
+        run: docker build -t trading-bot .
+      - name: Check container runs as non-root
+        run: docker run --rm --entrypoint id trading-bot -un
