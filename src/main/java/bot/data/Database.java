@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class Database {
-    private static String url = "jdbc:sqlite:TradeHistory";
+    private static String url = "jdbc:sqlite:" + System.getenv().getOrDefault("DB_PATH", "TradeHistory");
 
     private final static String createTradeHistoryTable = """
         CREATE TABLE IF NOT EXISTS trades (

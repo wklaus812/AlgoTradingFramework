@@ -1,0 +1,10 @@
+.git
+.github
+.idea
+.env
+target
+*.db
+*.sqlite
+*.sqlite3
+TradeHistory
+*.iml

@@ -1,6 +1,5 @@
 package bot;
 
-import com.oanda.v20.account.AccountID;
 import io.github.cdimascio.dotenv.Dotenv;
 
 import java.util.HashSet;

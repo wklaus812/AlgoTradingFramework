@@ -1,0 +1,12 @@
+services:
+  bot:
+    build: .
+    image: trading-bot
+    env_file: .env
+    volumes:
+      - tradingdata:/data
+    restart: "no"
+
+volumes:
+  tradingdata:
+    name: tradingdata
