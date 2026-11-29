@@ -13,6 +13,8 @@ import org.ta4j.core.utils.BarSeriesUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
+import static bot.engine.PositionSizer.MIN_ACCOUNT_BALANCE;
+
 public class TradingEngine {
     private final Broker broker;
     private final Strategy strategy;
@@ -30,7 +32,7 @@ public class TradingEngine {
     public void run() {
         // Get current account balance and latest bar
         BigDecimal accountBalance = broker.getAccountBalance();
-        if (accountBalance.doubleValue() < 10) return;  // Don't trade if account balance is < specified minimum ($10)
+        if (accountBalance.compareTo(MIN_ACCOUNT_BALANCE) < 0) return;  // Don't trade if account balance is < specified minimum ($10)
         updateSeriesWithLatestBar();
 
         // Check entry and exit conditions

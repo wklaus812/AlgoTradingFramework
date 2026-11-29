@@ -1,11 +1,10 @@
 package bot.engine;
 
-import bot.Config;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 public class PositionSizer {
+    public static final BigDecimal MIN_ACCOUNT_BALANCE = new BigDecimal("10");
 
     /**
      * Calculate units to trade (in the provided account currency) for forex pairs:
@@ -23,7 +22,7 @@ public class PositionSizer {
                                       String accountCurrency,
                                       BigDecimal conversionRate) {
         // If account balance is < Min Balance to Trade ($10), don't trade
-        if (accountBalance.doubleValue() < 10) {
+        if (accountBalance.compareTo(MIN_ACCOUNT_BALANCE) < 0) {
             return 0;
         }
 
