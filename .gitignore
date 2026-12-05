@@ -7,6 +7,7 @@ out/
 target/
 *.iml
 ProjectBoard.txt
+ProjectReference.txt
 identifier.sqlite
 *.log
 

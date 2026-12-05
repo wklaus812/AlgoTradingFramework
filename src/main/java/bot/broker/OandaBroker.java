@@ -1,6 +1,5 @@
 package bot.broker;
 
-import bot.engine.TradingEngine;
 import com.oanda.v20.Context;
 import com.oanda.v20.ContextBuilder;
 import com.oanda.v20.ExecuteException;
@@ -34,6 +33,7 @@ public class OandaBroker implements Broker{
 
     private final Context ctx;
     private final AccountID accountId;
+    private static final String ALIGNMENT_TIMEZONE = "America/New_York";
 
     private static final Logger log = LoggerFactory.getLogger(OandaBroker.class);
 
@@ -66,7 +66,7 @@ public class OandaBroker implements Broker{
 
         InstrumentCandlesRequest request = new InstrumentCandlesRequest(new InstrumentName(instrument))
                 .setGranularity(CandlestickGranularity.D)
-                .setAlignmentTimezone("America/Chicago")
+                .setAlignmentTimezone(ALIGNMENT_TIMEZONE)
                 .setCount(Integer.toUnsignedLong(250));
 
         try {
@@ -101,7 +101,7 @@ public class OandaBroker implements Broker{
     public BaseBar getLatestBar(String instrument)  {
         InstrumentCandlesRequest request = new InstrumentCandlesRequest(new InstrumentName(instrument))
                 .setGranularity(CandlestickGranularity.D)
-                .setAlignmentTimezone("America/Chicago")
+                .setAlignmentTimezone(ALIGNMENT_TIMEZONE)
                 .setCount(Integer.toUnsignedLong(1));
 
         try {
@@ -336,10 +336,10 @@ public class OandaBroker implements Broker{
         LocalTime localTime = LocalTime.of(hour,minute,second);
         // Build LocalDateTime
         LocalDateTime localDateTime = LocalDateTime.of(localDate, localTime);
-        // Build OffsetDateTime for Chicago
-        ZoneId chicagoZone = ZoneId.of("America/Chicago");
+        // Build OffsetDateTime for timezone
+        ZoneId alignmentZone = ZoneId.of(ALIGNMENT_TIMEZONE);
         // Build ZonedDateTime and return
-        return localDateTime.atZone(ZoneOffset.UTC).withZoneSameInstant(chicagoZone);
+        return localDateTime.atZone(ZoneOffset.UTC).withZoneSameInstant(alignmentZone);
     }
 
     @Override

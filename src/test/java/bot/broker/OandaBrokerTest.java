@@ -500,9 +500,9 @@ public class OandaBrokerTest {
         OandaBroker testBroker = new OandaBroker(mockCtx, mockAccountId);
         ZonedDateTime result = testBroker.getOandaEndTime(candle);
 
-        assertEquals("2026-11-02T23:00", result.toLocalDateTime().toString());
-        assertEquals("-06:00", result.getOffset().toString());
-        assertEquals("America/Chicago", result.getZone().getId());
+        assertEquals("2026-11-03T00:00", result.toLocalDateTime().toString());
+        assertEquals("-05:00", result.getOffset().toString());
+        assertEquals("America/New_York", result.getZone().getId());
     }
 
     @Test
@@ -514,9 +514,9 @@ public class OandaBrokerTest {
         OandaBroker testBroker = new OandaBroker(mockCtx, mockAccountId);
         ZonedDateTime result = testBroker.getOandaEndTime(candle);
 
-        assertEquals("2026-10-20T00:00", result.toLocalDateTime().toString());
-        assertEquals("-05:00", result.getOffset().toString());
-        assertEquals("America/Chicago", result.getZone().getId());
+        assertEquals("2026-10-20T01:00", result.toLocalDateTime().toString());
+        assertEquals("-04:00", result.getOffset().toString());
+        assertEquals("America/New_York", result.getZone().getId());
     }
 
     @Test
@@ -528,9 +528,9 @@ public class OandaBrokerTest {
         OandaBroker testBroker = new OandaBroker(mockCtx, mockAccountId);
         ZonedDateTime result = testBroker.getOandaEndTime(candle);
 
-        assertEquals("2026-11-01T01:30", result.toLocalDateTime().toString());
-        assertEquals("-06:00", result.getOffset().toString());
-        assertEquals("America/Chicago", result.getZone().getId());
+        assertEquals("2026-11-01T02:30", result.toLocalDateTime().toString());
+        assertEquals("-05:00", result.getOffset().toString());
+        assertEquals("America/New_York", result.getZone().getId());
     }
 
 
