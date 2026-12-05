@@ -36,7 +36,9 @@ public class TradingEngine {
     public void run() {
         // Get current account balance and latest bar
         BigDecimal accountBalance = broker.getAccountBalance();
-        if (accountBalance.compareTo(MIN_ACCOUNT_BALANCE) < 0) return;  // Don't trade if account balance is < specified minimum ($10)
+        if (accountBalance.compareTo(MIN_ACCOUNT_BALANCE) < 0) { // Don't trade if account balance is < specified minimum ($10)
+            log.warn("Balance {} below minimum {}; skipping {}", accountBalance, MIN_ACCOUNT_BALANCE, instrumentName);
+        }
         updateSeriesWithLatestBar();
 
         // Check entry and exit conditions

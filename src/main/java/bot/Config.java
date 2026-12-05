@@ -59,7 +59,7 @@ public class Config {
 
         forexInstrumentNames.add("CHF_JPY");
 
-        forexInstrumentNames.add("EUR_CHF"); // This pair is optional, some people recommend against trading it
+        forexInstrumentNames.add("EUR_CHF");
 
         return forexInstrumentNames;
     }

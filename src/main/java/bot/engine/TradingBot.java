@@ -2,6 +2,7 @@ package bot.engine;
 
 import bot.broker.Broker;
 import bot.broker.BrokerException;
+import bot.broker.FilledTradeDetails;
 import bot.broker.TradeStatusDetails;
 import bot.data.Database;
 import bot.data.DatabaseException;
@@ -30,6 +31,7 @@ public class TradingBot {
     }
 
     public void run() {
+        log.info("Run started");
         reconcileDatabaseWithBroker(broker);
 
         // Build historical bar series for forex instruments and build trading engines for each
@@ -37,13 +39,16 @@ public class TradingBot {
         List<TradingEngine> tradingEngines = initializeTradingEngines(broker, barSeriesByInstrumentName);
 
         // Loop over each Trading Engine
+        int countFailed = 0;
         for (TradingEngine engine : tradingEngines) {
             try {
                 engine.run();
             } catch (BrokerException | DatabaseException e) {
+                countFailed++;
                 log.error("Engine failed for {}", engine.getInstrument(), e);
             }
         }
+        log.info("Run finished: {} engines, {} failed", tradingEngines.size(), countFailed);
     }
 
     private void reconcileDatabaseWithBroker(Broker broker) {
@@ -67,15 +72,24 @@ public class TradingBot {
         // Calling separate update transactions for each trade is not great practice and building a custom method to update
         // in batch would be better, but in the bots current state we are limited to a maximum 28 possible open trades at a
         // time, so this is ok for now
+        int closedCount = 0;
         for (TradeStatusDetails details : tradeStatusDetailsList) {
-            Database.closeOpenTrade(
+            FilledTradeDetails fill = details.getFilledTradeDetails();
+            boolean updated = Database.closeOpenTrade(
                     details.getTradeId(),
                     broker.getBrokerName(),
                     details.getFilledTradeDetails().getFillPrice().doubleValue(),
                     details.getFilledTradeDetails().getFillDate().toString(),
                     details.getCloseReason()
             );
+            if (updated) {
+                closedCount++;
+                log.info("Reconciled tradeId={}: closed at broker, reason={} fillPrice={} fillDate={}",
+                        details.getTradeId(), details.getCloseReason(), fill.getFillPrice(), fill.getFillDate());
+            }
         }
+        log.info("Reconciliation complete: {} open trades checked, {} closed at broker",
+                openTradeIds.size(), closedCount);
     }
 
     // Builds a map of all forex instruments, getting the number of historical bars requested
