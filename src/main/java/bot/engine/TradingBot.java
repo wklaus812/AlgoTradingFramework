@@ -78,8 +78,8 @@ public class TradingBot {
             boolean updated = Database.closeOpenTrade(
                     details.getTradeId(),
                     broker.getBrokerName(),
-                    details.getFilledTradeDetails().getFillPrice().doubleValue(),
-                    details.getFilledTradeDetails().getFillDate().toString(),
+                    fill.getFillPrice().doubleValue(),
+                    fill.getFillDate().toString(),
                     details.getCloseReason()
             );
             if (updated) {

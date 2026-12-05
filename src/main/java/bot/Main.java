@@ -14,7 +14,7 @@ public class Main {
         try {
             Database.connect();
             new TradingBot(new OandaBroker(), new EmaCrossStrategyFactory(), Config.getForexInstrumentNames()).run();
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | ExceptionInInitializerError e) {
             log.error("Run aborted", e);
             System.exit(1);
         }
