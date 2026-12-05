@@ -38,6 +38,7 @@ public class TradingEngine {
         BigDecimal accountBalance = broker.getAccountBalance();
         if (accountBalance.compareTo(MIN_ACCOUNT_BALANCE) < 0) { // Don't trade if account balance is < specified minimum ($10)
             log.warn("Balance {} below minimum {}; skipping {}", accountBalance, MIN_ACCOUNT_BALANCE, instrumentName);
+            return;
         }
         updateSeriesWithLatestBar();
 
