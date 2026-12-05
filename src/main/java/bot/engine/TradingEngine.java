@@ -6,6 +6,8 @@ import bot.broker.OrderDetails;
 import bot.broker.TradeCloseReason;
 import bot.data.Database;
 import bot.data.DatabaseException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.ta4j.core.*;
 import org.ta4j.core.indicators.ATRIndicator;
 import org.ta4j.core.utils.BarSeriesUtils;
@@ -20,6 +22,8 @@ public class TradingEngine {
     private final Strategy strategy;
     private final String instrumentName;
     private final BarSeries series;
+
+    private static final Logger log = LoggerFactory.getLogger(TradingEngine.class);
 
     public TradingEngine(Broker broker, Strategy strategy, String instrumentName, BarSeries series) {
         this.broker = broker;
@@ -37,10 +41,18 @@ public class TradingEngine {
 
         // Check entry and exit conditions
         int endIndex = series.getEndIndex();
-        if (strategy.shouldEnter(endIndex) && Database.getOpenTradeId(broker.getBrokerName(), instrumentName) == null) {
+        boolean enter = strategy.shouldEnter(endIndex);
+        boolean exit = strategy.shouldExit(endIndex);
+        String openTradeId = Database.getOpenTradeId(broker.getBrokerName(), instrumentName);
+
+        log.debug("{}: close={} shouldEnter={} shouldExit={} openTrade={}", instrumentName, series.getLastBar().getClosePrice(),
+                enter, exit, openTradeId != null);
+
+        // Enter or exit a trade if applicable
+        if (enter && openTradeId == null) {
             enterTrade(accountBalance);
-        } else if (strategy.shouldExit(endIndex) && Database.getOpenTradeId(broker.getBrokerName(), instrumentName) != null) {
-            closePosition();
+        } else if (exit && openTradeId!= null) {
+            closePosition(openTradeId);
         }
     }
 
@@ -49,11 +61,9 @@ public class TradingEngine {
         // Get new bar and add to series or update if a bar already exists for time frame
         Bar newBar = broker.getLatestBar(instrumentName);
         if (!series.getLastBar().getEndTime().equals(newBar.getEndTime())) {
-            System.out.println("Bar added to " + instrumentName + ", close price = " + newBar.getClosePrice().doubleValue());
             series.addBar(newBar);
         } else {
             BarSeriesUtils.replaceBarIfChanged(series, newBar);
-            System.out.println("Last bar replaced for " + instrumentName + ", close price = " + newBar.getClosePrice().doubleValue());
         }
     }
 
@@ -91,24 +101,27 @@ public class TradingEngine {
                 Database.insertOpenTrade(broker.getBrokerName(), fillDetails.getTradeId(), instrumentName, fillDetails.getFillPrice().doubleValue(),
                         fillDetails.getFillDate().toString(), fillDetails.getUnits().doubleValue());
             } catch (DatabaseException e) {
-                // Log in SL4J
-                System.out.println("Error inserting trade to database for TradeId " + fillDetails.getTradeId());
+                log.error("Order filled but DB insert failed. Position is LIVE and UNTRACKED; reconcile manually. "
+                                + "broker={} instrument={} tradeId={} units={} fillPrice={} fillDate={} stopDistance={} takeProfit={}",
+                        broker.getBrokerName(), instrumentName, fillDetails.getTradeId(), fillDetails.getUnits(),
+                        fillDetails.getFillPrice(), fillDetails.getFillDate(),
+                        orderDetails.getStopLossDistance(), orderDetails.getTakeProfitPrice(), e);
             }
 
-            // SL4J log here: current date/time, Instrument, fill price, trade size, stop loss price, and take profit price
+            log.info("Entered {} units={} fillPrice={} stopDistance={} takeProfit={}", instrumentName, fillDetails.getUnits(), fillDetails.getFillPrice(),
+                    orderDetails.getStopLossDistance(), orderDetails.getTakeProfitPrice());
         }
 
     }
 
-    private void closePosition() {
+    private void closePosition(String openTradeId) {
         // Close trade and log if successful
-        String tradeId = Database.getOpenTradeId(broker.getBrokerName(), instrumentName);
-        FilledTradeDetails fillDetails = broker.closePosition(instrumentName, tradeId);
+        FilledTradeDetails fillDetails = broker.closePosition(instrumentName, openTradeId);
         if (fillDetails != null) {
-            Database.closeOpenTrade(tradeId, broker.getBrokerName(), fillDetails.getFillPrice().doubleValue(),
+            Database.closeOpenTrade(openTradeId, broker.getBrokerName(), fillDetails.getFillPrice().doubleValue(),
                     fillDetails.getFillDate().toString(), TradeCloseReason.STRATEGY_EXIT);
 
-            // SL4J log here: current date/time, Instrument, close price, trade size, gross profit, net profit, return
+            log.info("Closed {} tradeId={} fill={} reason=STRATEGY_EXIT", instrumentName, openTradeId, fillDetails.getFillPrice());
         }
     }
 

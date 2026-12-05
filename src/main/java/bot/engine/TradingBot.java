@@ -6,15 +6,22 @@ import bot.broker.TradeStatusDetails;
 import bot.data.Database;
 import bot.data.DatabaseException;
 import bot.strategy.StrategyFactory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.ta4j.core.Bar;
 import org.ta4j.core.BarSeries;
-import org.ta4j.core.num.Num;
+
+import java.time.Instant;
 import java.util.*;
 
 public class TradingBot {
     private final Broker broker;
     private final StrategyFactory strategyFactory;
     private final Set<String> instruments;
-    private static final int historicalBarCount = 300;
+    private static final int HISTORICAL_BAR_COUNT = 300;
+    private static final int MIN_BARS_REQUIRED = 25;
+
+    private static final Logger log = LoggerFactory.getLogger(TradingBot.class);
 
     public TradingBot(Broker broker, StrategyFactory strategyFactory, Set<String> instruments) {
         this.broker = broker;
@@ -34,7 +41,7 @@ public class TradingBot {
             try {
                 engine.run();
             } catch (BrokerException | DatabaseException e) {
-                System.out.println("Error running engine for " + engine.getInstrument() + ": " + e.getMessage());
+                log.error("Engine failed for {}", engine.getInstrument(), e);
             }
         }
     }
@@ -52,8 +59,7 @@ public class TradingBot {
                     tradeStatusDetailsList.add(details);
                 }
             } catch (BrokerException e) {
-                System.out.println(e.getMessage());
-                // Log in SL4J, that there was a failure getting trade status
+                log.warn("Could not get status for trade {}", tradeId, e);
             }
         }
 
@@ -75,17 +81,26 @@ public class TradingBot {
     // Builds a map of all forex instruments, getting the number of historical bars requested
     private LinkedHashMap<String, BarSeries> initAllForexMovingBarSeries(Broker broker) {
         LinkedHashMap<String, BarSeries> barSeriesByInstrumentName = new LinkedHashMap<>();
+        int minBars = Integer.MAX_VALUE;
+        Instant latestBarEnd = Instant.MIN;
 
         for (String instrument : instruments) {
             BarSeries series = broker.getHistoricalBarSeries(instrument);
-            System.out.print("Initial bar count (" + instrument +"): " + series.getBarCount());
+            series.setMaximumBarCount(HISTORICAL_BAR_COUNT);
 
-            series.setMaximumBarCount(historicalBarCount);
-            Num lastBarClosePrice = series.getLastBar().getClosePrice();
-            System.out.println(" (limited to " + historicalBarCount + "), close price = " + lastBarClosePrice);
+            Bar last = series.getLastBar();
+            log.debug("{}: {} bars, last close {} ending {}", instrument, series.getBarCount(), last.getClosePrice(), last.getEndTime());
+
+            if (series.getBarCount() < MIN_BARS_REQUIRED) {
+                log.warn("{} loaded only {} bars (need at least {})", instrument, series.getBarCount(), MIN_BARS_REQUIRED);
+            }
+            minBars = Math.min(minBars, series.getBarCount());
+            if (last.getEndTime().isAfter(latestBarEnd)) latestBarEnd = last.getEndTime();
+
             barSeriesByInstrumentName.put(instrument, series);
         }
 
+        log.info("Loaded history for {} instruments (min {} bars, latest bar ends {})", instruments.size(), minBars, latestBarEnd);
         return barSeriesByInstrumentName;
     }
 

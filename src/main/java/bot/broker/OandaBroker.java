@@ -1,5 +1,6 @@
 package bot.broker;
 
+import bot.engine.TradingEngine;
 import com.oanda.v20.Context;
 import com.oanda.v20.ContextBuilder;
 import com.oanda.v20.ExecuteException;
@@ -16,6 +17,8 @@ import com.oanda.v20.pricing.PricingGetResponse;
 import com.oanda.v20.primitives.InstrumentName;
 import com.oanda.v20.trade.*;
 import com.oanda.v20.transaction.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.ta4j.core.BarSeries;
 import org.ta4j.core.BaseBar;
 import org.ta4j.core.BaseBarSeriesBuilder;
@@ -31,6 +34,8 @@ public class OandaBroker implements Broker{
 
     private final Context ctx;
     private final AccountID accountId;
+
+    private static final Logger log = LoggerFactory.getLogger(OandaBroker.class);
 
     public OandaBroker() {
         ctx = new ContextBuilder(Config.URL).setToken(Config.TOKEN).setApplication("OandaBroker").build();
@@ -131,18 +136,24 @@ public class OandaBroker implements Broker{
         // Place market order
         try {
             OrderCreateRequest orderCreateRequest = new OrderCreateRequest(accountId);
-
             MarketOrderRequest marketOrderRequest = getMarketOrderRequest(instrument, tradeSize, details);
             orderCreateRequest.setOrder(marketOrderRequest);
 
             // Place trade
             OrderCreateResponse response = ctx.order.create(orderCreateRequest);
-            if (response.getOrderFillTransaction() == null || response.getOrderFillTransaction().getTradeOpened() == null) {
-                // Log in SL4J
-                return null; // Trade wasn't filled
-            }
-            OrderFillTransaction transaction = response.getOrderFillTransaction();
 
+            // Handle failed fill
+            if (response.getOrderFillTransaction() == null || response.getOrderFillTransaction().getTradeOpened() == null) {
+                String noFillReason = "UNKNOWN";
+                if (response.getOrderCancelTransaction() != null && response.getOrderCancelTransaction().getReason() != null) {
+                    noFillReason = response.getOrderCancelTransaction().getReason().toString();
+                }
+                log.warn("Market order for {} units={} was not filled (no fill or trade opened). reason={}", instrument, tradeSize, noFillReason);
+                return null;
+            }
+
+            // Successful order
+            OrderFillTransaction transaction = response.getOrderFillTransaction();
             return new FilledTradeDetails(
                     transaction.getTradeOpened().getTradeID().toString(),
                     transaction.getTradeOpened().getPrice().bigDecimalValue(),
@@ -213,8 +224,8 @@ public class OandaBroker implements Broker{
             if (closeResponse == null || closeResponse.getOrderFillTransaction() == null
                     || closeResponse.getOrderFillTransaction().getTradesClosed() == null
                     || closeResponse.getOrderFillTransaction().getTradesClosed().isEmpty()) {
-                // Log in SL4J
-                return null; // Trade wasn't closed
+                log.warn("Close of trade {} for {} returned no closed trades", tradeId, instrument);
+                return null;
             }
             TradeReduce trade = closeResponse.getOrderFillTransaction().getTradesClosed().getFirst();
 
@@ -252,9 +263,9 @@ public class OandaBroker implements Broker{
             Trade trade = tradeResponse.getTrade();
             // Determine if trade is open or closed (close when tradeable is recognized as open, and will be reconciled when closed)
             if (trade.getState() == TradeState.OPEN || trade.getState() == TradeState.CLOSE_WHEN_TRADEABLE) {
+                log.debug("Trade {} still open, unrealized P/L {}", tradeId, trade.getUnrealizedPL());
                 // Return the wrapper, only containing the id and open trade status
                 return new TradeStatusDetails(tradeId, TradeStatusDetails.Status.OPEN);
-                // Log unrealize pnl in SL4J
             }
 
             TransactionID closingTransactionId = trade.getClosingTransactionIDs().getFirst(); // Trades will be closed in one transaction
@@ -274,9 +285,7 @@ public class OandaBroker implements Broker{
                         closeReason = TradeCloseReason.TRAILING_STOP_LOSS;
                         break;
                     default:
-                        System.out.println("Unexpected close reason occurred: " + reason); // Temporary until SL4J is implemented
-                        // Log in SL4J that an unexpected trade close reason occurred, along with the specific reason
-                        // however continue with close reason as unknown, to make sure the trade is closed in the database
+                        log.warn("Unexpected close reason {} for trade {}; recording as UNKNOWN", reason, tradeId);
                 }
             }
 

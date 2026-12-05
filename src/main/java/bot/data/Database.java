@@ -1,6 +1,8 @@
 package bot.data;
 
 import bot.broker.TradeCloseReason;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.sql.*;
 import java.util.ArrayList;
@@ -8,6 +10,8 @@ import java.util.List;
 
 public class Database {
     private static String url = "jdbc:sqlite:" + System.getenv().getOrDefault("DB_PATH", "TradeHistory");
+
+    private static final Logger log = LoggerFactory.getLogger(Database.class);
 
     private final static String createTradeHistoryTable = """
         CREATE TABLE IF NOT EXISTS trades (
@@ -39,24 +43,17 @@ public class Database {
     }
 
     public static void connect() {
-        try (Connection conn = DriverManager.getConnection(url)) {
-            if (conn != null) {
-                System.out.println("Connected to database.");
-            }
-        } catch (SQLException e) {
-            throw new DatabaseException("Error connecting to database", e);
-        }
         createDatabase();
+        log.info("Database ready: {}", url);
     }
 
     private static void createDatabase() {
         try (Connection conn = DriverManager.getConnection(url)) {
-            java.sql.Statement stmt = conn.createStatement();
+            Statement stmt = conn.createStatement();
             stmt.execute(createTradeHistoryTable);
             stmt.execute(createUniqueIndex);
-            System.out.println("trades table created");
         } catch (SQLException e) {
-            throw new DatabaseException("Error creating trades table", e);
+            throw new DatabaseException("Error initializing database at " + url, e);
         }
     }
 
@@ -78,7 +75,6 @@ public class Database {
 
             // Execute query
             pstmt.executeUpdate();
-            System.out.println("trade inserted");
             return true;
         } catch (SQLException e) {
             throw new DatabaseException("Error inserting trade to database for tradeId " + tradeId, e);
@@ -109,10 +105,9 @@ public class Database {
             // Execute query
             int rowsUpdated = pstmt.executeUpdate();
             if (rowsUpdated > 0) {
-                System.out.println("Trade closed");
                 return true;
             } else {
-                System.out.println("No open trades found");
+                log.warn("No open trade matched id {} for broker {}", tradeId, broker);
                 return false;
             }
         } catch (SQLException e) {
@@ -171,34 +166,4 @@ public class Database {
             throw new DatabaseException("Error querying open trades for " + broker + " broker", e);
         }
     }
-
-    public static void printAllRows() {
-        String sql = """
-                SELECT  *
-                FROM    trades
-                """;
-
-        try (Connection conn = DriverManager.getConnection(url); PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            // Executes the query and prints each row
-            ResultSet rs = pstmt.executeQuery();
-            while (rs.next()) {
-                System.out.println(
-                        "id=" + rs.getInt("id") +
-                                ", broker=" + rs.getString("broker") +
-                                ", broker_trade_id=" + rs.getString("broker_trade_id") +
-                                ", instrument=" + rs.getString("instrument") +
-                                ", open_trade=" + rs.getBoolean("open_trade") +
-                                ", open_price=" + rs.getDouble("open_price") +
-                                ", open_date=" + rs.getString("open_date") +
-                                ", close_price=" + rs.getDouble("close_price") +
-                                ", close_date=" + rs.getString("close_date") +
-                                ", trade_size=" + rs.getDouble("trade_size") +
-                                ", close_reason=" + rs.getString("close_reason")
-                );
-            }
-        } catch (SQLException e) {
-            throw new DatabaseException("Error printing all rows from trades table", e);
-        }
-    }
-
 }
